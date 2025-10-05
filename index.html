@@ -1,0 +1,610 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Symbiotic Invaders — Symbiotic Theme</title>
+<style>
+  :root{
+    --bg-dark:#000;
+    --neon:#00ff88;
+    --muted:#021;
+    --panel:#001400;
+  }
+  html,body{height:100%;margin:0;background:radial-gradient(circle at 30% 10%, #001900 0%, #000 60%);color:var(--neon);font-family:Inter, "Segoe UI", Roboto, Arial, sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+  .wrap{max-width:980px;margin:18px auto;padding:18px;}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  h1{margin:0;font-size:20px;text-shadow:0 0 14px rgba(0,255,136,0.12)}
+  #hud{display:flex;gap:18px;align-items:center;font-weight:600}
+  .hud-block{display:flex;gap:8px;align-items:center}
+  #hearts{font-size:18px}
+  button{background:transparent;border:2px solid var(--neon);color:var(--neon);padding:8px 12px;border-radius:8px;cursor:pointer}
+  button.primary{background:var(--neon);color:#001;border:none}
+  #top-right{display:flex;gap:10px;align-items:center}
+  #game-area{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:14px}
+  #canvas-wrap{display:flex;justify-content:center;width:100%}
+  canvas{background:#000;border:3px solid rgba(0,255,136,0.12);box-shadow:0 0 30px rgba(0,255,136,0.06);max-width:100%;height:auto;display:block}
+  #controls{display:none;margin-top:8px;gap:8px}
+  .btn{background:transparent;border:2px solid var(--neon);color:var(--neon);padding:10px 12px;border-radius:8px}
+  .btn:active{background:var(--neon);color:#000}
+  @media (max-width:780px){#controls{display:flex}}
+  /* overlays */
+  .overlay{
+    position:fixed;left:0;right:0;top:0;bottom:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);z-index:9999
+  }
+  .panel{
+    background:var(--panel);border:2px solid var(--neon);padding:20px;border-radius:12px;text-align:center;box-shadow:0 0 30px rgba(0,255,136,0.08)
+  }
+  .panel h2{margin:0 0 10px;color:var(--neon);text-shadow:0 0 12px rgba(0,255,136,0.12)}
+  .small{font-size:13px;color:rgba(0,255,136,0.9)}
+  /* level up animation */
+  .level-up {
+    font-size:28px;padding:12px 18px;border-radius:10px;border:2px solid var(--neon);
+    animation: pulse 1.2s ease-in-out;
+  }
+  @keyframes pulse {
+    0%{transform:scale(.9);opacity:0}
+    50%{transform:scale(1.05);opacity:1}
+    100%{transform:scale(1);opacity:1}
+  }
+  /* HUD numbers */
+  .stat{font-size:14px}
+  .muted{opacity:0.8;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🌱 Symbiotic Invaders</h1>
+      <div class="muted">Convert invaders — advance levels — survive with hearts</div>
+    </div>
+
+
+<div id="top-right">
+  <div id="hud" aria-hidden="false">
+    <div class="hud-block" id="hearts">❤️❤️❤️</div>
+    <div class="hud-block stat">Score: <span id="score">0</span></div>
+    <div class="hud-block stat">Best: <span id="best">0</span></div>
+    <div class="hud-block stat">Level: <span id="level">1</span></div>
+  </div>
+
+  <div>
+    <button id="muteBtn" title="Mute/Unmute">🔊</button>
+  </div>
+</div>
+
+
+  </header>
+
+  <div id="game-area">
+    <div id="canvas-wrap">
+      <canvas id="gameCanvas" width="680" height="720" aria-label="Game canvas"></canvas>
+    </div>
+
+
+<div id="controls">
+  <button class="btn" id="leftBtn">⬅️</button>
+  <button class="btn" id="shootBtn">🔥</button>
+  <button class="btn" id="rightBtn">➡️</button>
+</div>
+
+<div style="display:flex;gap:10px;align-items:center">
+  <button id="startBtn" class="primary">Start Game</button>
+  <button id="instructionsBtn">Instructions</button>
+</div>
+
+  </div>
+</div>
+
+<!-- Instructions overlay -->
+
+<div id="instructionsOverlay" class="overlay" role="dialog" aria-hidden="true">
+  <div class="panel">
+    <h2>How to Play</h2>
+    <div class="small" style="margin:10px 0;text-align:left;max-width:520px">
+      • Move with ← → or on-screen buttons.<br>
+      • Press SPACE or 🔥 to shoot a symbiotic beam.<br>
+      • Convert all invaders to clear the level. Each converted invader = +10 points.<br>
+      • Clearing a level gives +100 bonus and advances to the next, harder level.<br>
+      • You start with 3 hearts. If invaders reach your row you lose a heart.<br>
+      • The music is embedded and plays continuously across levels. Toggle sound with 🔊.<br>
+    </div>
+    <div style="margin-top:10px">
+      <button id="startFromInstructions" class="primary">Start Game</button>
+      <button id="closeInstructions" style="margin-left:8px">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic overlay for level-up / gameover -->
+
+<div id="overlay" class="overlay" role="dialog" aria-hidden="true">
+  <div class="panel">
+    <h2 id="overlayTitle"></h2>
+    <p id="overlayMsg" class="small"></p>
+    <div style="margin-top:12px">
+      <button id="overlayContinue" class="primary">Continue</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Symbiotic Invaders — single-file implementation
+   Features:
+   - Canvas-based smooth animation
+   - Infinite levels, difficulty ramps
+   - Score & Best Score (localStorage)
+   - Lives displayed as hearts
+   - Embedded WebAudio for music + SFX, mute toggle
+   - Image assets preloaded with safe fallback placeholders
+   ============================================================ */
+
+/* -------------------- Configuration -------------------- */
+const ASSETS = {
+  player: 'images/player.webp',           // replace with your art
+  enemy: 'images/enemy.png',             // replace with your art
+  enemyConverted: 'images/converted.webp' // replace with your art
+};
+
+const CANVAS = document.getElementById('gameCanvas');
+const ctx = CANVAS.getContext('2d');
+
+const HUD = {
+  heartsEl: document.getElementById('hearts'),
+  scoreEl: document.getElementById('score'),
+  bestEl: document.getElementById('best'),
+  levelEl: document.getElementById('level'),
+  muteBtn: document.getElementById('muteBtn')
+};
+
+const startBtn = document.getElementById('startBtn');
+const instructionsBtn = document.getElementById('instructionsBtn');
+const instructionsOverlay = document.getElementById('instructionsOverlay');
+const startFromInstructions = document.getElementById('startFromInstructions');
+const closeInstructions = document.getElementById('closeInstructions');
+
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlayTitle');
+const overlayMsg = document.getElementById('overlayMsg');
+const overlayContinue = document.getElementById('overlayContinue');
+
+const leftBtn = document.getElementById('leftBtn');
+const rightBtn = document.getElementById('rightBtn');
+const shootBtn = document.getElementById('shootBtn');
+
+/* -------------------- Game state -------------------- */
+let images = {};
+let assetsReady = false;
+
+let level = 1;
+let score = 0;
+let bestScore = parseInt(localStorage.getItem('si_best')) || 0;
+let lives = 3;
+
+let player = { x:0, y:0, w:46, h:46, speed:5, movingLeft:false, movingRight:false };
+let bullets = [];
+let enemies = []; // {x,y,w,h,converted}
+let enemyDirection = 1;
+let enemySpeedX = 1.0; // base, will scale with level
+let gameRunning = false;
+let gameOver = false;
+let musicEnabled = true;
+
+/* Enemy grid */
+const ROWS_BASE = 3; // reduced row count
+const COLS = 8;
+
+/* Timing */
+let lastFrameTime = 0;
+
+/* -------------------- Audio (WebAudio) -------------------- */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const audioCtx = AudioCtx ? new AudioCtx() : null;
+let masterGain = null;
+let musicNode = null;
+let musicStartTime = 0;
+let musicPlaying = false;
+
+function initAudio(){
+  if(!audioCtx) return;
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.12; // lower overall volume
+  masterGain.connect(audioCtx.destination);
+  // background music: simple arpeggiated synth loop
+  startBackgroundMusic();
+}
+
+function startBackgroundMusic(){
+  if(!audioCtx || musicPlaying) return;
+  musicPlaying = true;
+  musicStartTime = audioCtx.currentTime;
+  // create a repeating pattern using a scheduled oscillator sequence
+  // simpler approach: create an oscillator that modulates frequency with periodic ramps
+  const base = 220;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  gain.gain.value = 0.0;
+  osc.type = 'sine';
+  osc.frequency.value = base;
+  osc.connect(gain);
+  gain.connect(masterGain);
+  osc.start();
+  // periodic scheduling to simulate melody
+  let step = 0;
+  const interval = 0.28;
+  function schedule(){
+    if(!musicPlaying) return;
+    const t0 = audioCtx.currentTime;
+    // ramp oscillator frequency through notes
+    const notes = [1, 1.25, 1.5, 2]; // multipliers
+    for(let i=0;i<4;i++){
+      const when = t0 + i*interval;
+      osc.frequency.cancelScheduledValues(when);
+      osc.frequency.setValueAtTime(base * notes[(step + i) % notes.length], when);
+    }
+    // gentle volume pulse
+    gain.gain.cancelScheduledValues(t0);
+    gain.gain.setValueAtTime(0.02, t0);
+    gain.gain.linearRampToValueAtTime(0.07, t0 + interval*2);
+    gain.gain.linearRampToValueAtTime(0.02, t0 + interval*4);
+    step = (step + 1) % notes.length;
+    // schedule next chunk
+    setTimeout(schedule, interval*1000*3.5);
+  }
+  musicNode = { osc, gain };
+  schedule();
+}
+
+function stopBackgroundMusic(){
+  if(!audioCtx || !musicPlaying) return;
+  musicPlaying = false;
+  if(musicNode){
+    try{ musicNode.osc.stop(); }catch(e){}
+    musicNode = null;
+  }
+}
+
+/* SFX helpers */
+function playTone(freq=440, type='sine', duration=0.12, volume=0.08, ramp=0.01){
+  if(!audioCtx) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.value = 0;
+  o.connect(g);
+  g.connect(masterGain);
+  const t = audioCtx.currentTime;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(volume, t + ramp);
+  o.start(t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  o.stop(t + duration + 0.02);
+}
+
+/* Specific SFX */
+function sfxShoot(){ playTone(900, 'square', 0.09, 0.06, 0.005); }
+function sfxConvert(){ playTone(1400, 'sawtooth', 0.12, 0.07, 0.002); }
+function sfxLoseLife(){ playTone(120, 'sine', 0.35, 0.08, 0.02); }
+function sfxLevelUp(){ playTone(1800, 'triangle', 0.28, 0.09, 0.002); }
+function sfxGameOver(){ playTone(90, 'sine', 0.6, 0.09, 0.02); }
+
+/* -------------------- Asset preloading with safety -------------------- */
+function loadImage(src){
+  return new Promise(resolve=>{
+    const img = new Image();
+    img.onload = ()=>resolve({img, ok:true});
+    img.onerror = ()=>resolve({img, ok:false});
+    img.src = src;
+  });
+}
+
+async function preloadAssets(){
+  const keys = Object.keys(ASSETS);
+  const results = await Promise.all(keys.map(k=>loadImage(ASSETS[k])));
+  keys.forEach((k,i)=>{
+    images[k] = results[i].img;
+    images[k].ok = results[i].ok;
+  });
+  assetsReady = true;
+  startBtn.disabled = false;
+  document.getElementById('hud').classList.remove('muted');
+  // enable audio
+  if(audioCtx) initAudio();
+}
+
+/* -------------------- Utility drawing safe image -------------------- */
+function isImageReady(img){ return img && img.complete && img.naturalWidth > 0; }
+
+/* -------------------- Game init/reset functions -------------------- */
+function resetPlayer(){
+  player.w = 46; player.h = 46;
+  player.x = Math.round((CANVAS.width - player.w)/2);
+  player.y = CANVAS.height - player.h - 12; // keep player lower
+  player.movingLeft = player.movingRight = false;
+}
+
+function spawnEnemiesForLevel(lvl){
+  enemies = [];
+  const rows = ROWS_BASE + Math.floor((lvl-1)/2*0); // keep rows stable for now (only speed scales)
+  const startX = 36;
+  const eW = 40, eH = 34;
+  const totalWidth = COLS * eW;
+  const spacingX = Math.max(10, Math.floor((CANVAS.width - startX*2 - totalWidth)/(COLS-1)) + eW);
+  for(let r=0;r<ROWS_BASE;r++){
+    for(let c=0;c<COLS;c++){
+      const ex = startX + c * spacingX;
+      const ey = 40 + r * (eH + 18);
+      enemies.push({ x: ex, y: ey, width: eW, height: eH, converted:false });
+    }
+  }
+  // set base speed scaled by level
+  enemySpeedX = 0.7 + 0.15 * (level - 1); // slower early, speeds up each level
+  enemyDirection = 1;
+}
+
+/* -------------------- HUD updates -------------------- */
+function updateHUD(){
+  // hearts as emoji
+  HUD.heartsEl.innerHTML = '❤️'.repeat(lives) || '💀';
+  HUD.scoreEl.textContent = score;
+  HUD.bestEl.textContent = bestScore;
+  HUD.levelEl.textContent = level;
+  HUD.muteBtn = HUD.muteBtn; // no-op for clarity
+}
+
+/* -------------------- Overlay helpers -------------------- */
+function showInstructions(){
+  instructionsOverlay.style.display = 'flex';
+  instructionsOverlay.setAttribute('aria-hidden','false');
+}
+function hideInstructions(){ instructionsOverlay.style.display='none'; instructionsOverlay.setAttribute('aria-hidden','true'); }
+
+function showOverlay(title, msg, continueLabel='Continue', cb=null){
+  overlayTitle.textContent = title;
+  overlayMsg.textContent = msg;
+  overlayContinue.textContent = continueLabel;
+  overlay.style.display = 'flex';
+  overlay.setAttribute('aria-hidden','false');
+  // attach callback once (remove after click)
+  const handler = ()=>{ overlay.style.display='none'; overlay.setAttribute('aria-hidden','true'); overlayContinue.removeEventListener('click', handler); if(cb) cb(); };
+  overlayContinue.addEventListener('click', handler);
+}
+
+/* -------------------- Game core: update/draw/loop -------------------- */
+function update(){
+  if(!gameRunning || gameOver) return;
+  // player movement
+  if(player.movingLeft) player.x = Math.max(4, player.x - player.speed);
+  if(player.movingRight) player.x = Math.min(CANVAS.width - player.w - 4, player.x + player.speed);
+
+  // bullets move
+  bullets.forEach(b => b.y -= b.speed);
+  bullets = bullets.filter(b => b.y + b.h > 0 && !b._remove);
+
+  // enemies move horizontally
+  let edge = false;
+  enemies.forEach(e => {
+    e.x += enemySpeedX * enemyDirection;
+    if(e.x + e.width > CANVAS.width - 6 || e.x < 6) edge = true;
+  });
+  if(edge){
+    enemyDirection *= -1;
+    enemies.forEach(e => e.y += 18);
+  }
+
+  // collisions bullets -> enemies
+  bullets.forEach(b => {
+    enemies.forEach(e => {
+      if(!e.converted && b.x < e.x + e.width && b.x + b.w > e.x && b.y < e.y + e.height && b.y + b.h > e.y){
+        e.converted = true;
+        b._remove = true;
+        score += 10;
+        if(musicEnabled && audioCtx) sfxConvert();
+      }
+    });
+  });
+  bullets = bullets.filter(b => !b._remove);
+
+  // check win: all converted
+  if(enemies.length && enemies.every(e => e.converted)){
+    // level cleared: award bonus and level up
+    score += 100;
+    if(score > bestScore){ bestScore = score; localStorage.setItem('si_best', bestScore); }
+    updateHUD();
+    gameRunning = false;
+    // show level up overlay then start next level after small delay
+    showOverlay('LEVEL UP!', `Level ${level} cleared — bonus +100`, 'Next Level', ()=>{
+      level++;
+      if(musicEnabled && audioCtx) sfxLevelUp();
+      spawnEnemiesForLevel(level);
+      resetPlayer();
+      updateHUD();
+      // small delay then resume
+      setTimeout(()=>{ gameRunning = true; loop(); }, 400);
+    });
+  }
+
+  // check lose condition: any enemy reached player row
+  if(enemies.some(e => e.y + e.height >= player.y)){
+    // lose one life
+    lives = Math.max(0, lives - 1);
+    if(musicEnabled && audioCtx) sfxLoseLife();
+    updateHUD();
+    gameRunning = false;
+    if(lives <= 0){
+      // game over
+      gameOver = true;
+      if(musicEnabled && audioCtx) sfxGameOver();
+      showOverlay('GAME OVER', `Final Score: ${score} — Best: ${bestScore}`, 'Play Again', ()=>{
+        // reset full game
+        level = 1; score = 0; lives = 3; gameOver = false;
+        spawnEnemiesForLevel(level);
+        resetPlayer(); updateHUD();
+        gameRunning = false;
+      });
+    } else {
+      // show overlay to continue current level
+      showOverlay('You lost a Soldier!', `Lives left: ${lives}`, 'Continue', ()=>{
+        // respawn same level with enemies reset (not converted)
+        spawnEnemiesForLevel(level);
+        resetPlayer();
+        gameRunning = true;
+        loop();
+      });
+    }
+  }
+}
+
+function draw(){
+  // clear
+  ctx.clearRect(0,0,CANVAS.width,CANVAS.height);
+  // subtle border glow
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,255,136,0.04)'; ctx.lineWidth = 6;
+  ctx.strokeRect(2,2,CANVAS.width-4,CANVAS.height-4);
+  ctx.restore();
+
+  // draw enemies
+  enemies.forEach(e=>{
+    if(e.converted){
+      if(isImageReady(images.enemyConverted)) ctx.drawImage(images.enemyConverted, e.x, e.y, e.width, e.height);
+      else { ctx.fillStyle='#0a5'; ctx.fillRect(e.x,e.y,e.width,e.height); }
+      // pulse outline
+      ctx.strokeStyle='rgba(0,255,136,0.12)'; ctx.strokeRect(e.x-2,e.y-2,e.width+4,e.height+4);
+    } else {
+      if(isImageReady(images.enemy)) ctx.drawImage(images.enemy, e.x, e.y, e.width, e.height);
+      else { ctx.fillStyle='#b03'; ctx.fillRect(e.x,e.y,e.width,e.height); }
+    }
+  });
+
+  // draw bullets
+  ctx.fillStyle = 'rgba(0,255,136,0.95)';
+  bullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+
+  // draw player
+  if(isImageReady(images.player)) ctx.drawImage(images.player, player.x, player.y, player.w, player.h);
+  else {
+    // fallback: triangle
+    ctx.fillStyle = 'rgba(0,255,136,0.95)';
+    ctx.beginPath();
+    ctx.moveTo(player.x + player.w/2, player.y);
+    ctx.lineTo(player.x + player.w, player.y + player.h);
+    ctx.lineTo(player.x, player.y + player.h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // HUD text (drawn on canvas for retro feel)
+  ctx.fillStyle = 'rgba(0,255,136,0.9)';
+  ctx.font = '14px "Courier New", monospace';
+  ctx.fillText('Score: ' + score, 12, 20);
+  ctx.fillText('Level: ' + level, CANVAS.width - 90, 20);
+}
+
+function loop(timestamp){
+  if(!lastFrameTime) lastFrameTime = timestamp;
+  const delta = timestamp - lastFrameTime;
+  lastFrameTime = timestamp;
+  update(delta);
+  draw();
+  if(gameRunning && !gameOver) requestAnimationFrame(loop);
+}
+
+/* -------------------- Input handling -------------------- */
+window.addEventListener('keydown', e=>{
+  if(e.code === 'ArrowLeft') player.movingLeft = true;
+  if(e.code === 'ArrowRight') player.movingRight = true;
+  if(e.code === 'Space'){
+    e.preventDefault();
+    if(gameRunning){
+      bullets.push({ x: player.x + player.w/2 - 2, y: player.y - 8, w:4, h:10, speed:7 });
+      if(musicEnabled && audioCtx) sfxShoot();
+    }
+  }
+});
+window.addEventListener('keyup', e=>{
+  if(e.code === 'ArrowLeft') player.movingLeft = false;
+  if(e.code === 'ArrowRight') player.movingRight = false;
+});
+
+// mobile pointer
+function bindPointerButton(el, onDown, onUp){
+  if(!el) return;
+  el.addEventListener('pointerdown', ev => { ev.preventDefault(); onDown(); });
+  ['pointerup','pointerleave','pointercancel'].forEach(evName => el.addEventListener(evName, ev => { ev.preventDefault(); onUp(); }));
+}
+bindPointerButton(leftBtn, ()=>player.movingLeft=true, ()=>player.movingLeft=false);
+bindPointerButton(rightBtn, ()=>player.movingRight=true, ()=>player.movingRight=false);
+if(shootBtn) shootBtn.addEventListener('click', ()=>{ if(gameRunning){ bullets.push({ x: player.x + player.w/2 - 2, y: player.y - 8, w:4, h:10, speed:7 }); if(musicEnabled && audioCtx) sfxShoot(); }});
+
+/* -------------------- Start / controls -------------------- */
+startBtn.disabled = true; // until assets preload
+startBtn.addEventListener('click', ()=>{
+  if(!assetsReady){ return; }
+  // ensure audio context resumed on user interaction for browsers that require it
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  if(musicEnabled && audioCtx) startBackgroundMusic();
+  score = 0; level = 1; lives = 3; gameOver = false;
+  spawnEnemiesForLevel(level);
+  resetPlayer();
+  updateHUD();
+  gameRunning = true;
+  requestAnimationFrame(loop);
+});
+
+instructionsBtn.addEventListener('click', ()=>showInstructions());
+closeInstructions.addEventListener('click', ()=>hideInstructions());
+startFromInstructions.addEventListener('click', ()=>{
+  hideInstructions();
+  startBtn.click();
+});
+
+/* Overlay continue clicked above handles flow */
+
+/* Mute toggle */
+HUD.muteBtn.addEventListener('click', ()=>{
+  musicEnabled = !musicEnabled;
+  if(musicEnabled){
+    HUD.muteBtn.textContent = '🔊';
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if(audioCtx) startBackgroundMusic();
+  } else {
+    HUD.muteBtn.textContent = '🔇';
+    stopBackgroundMusic();
+  }
+});
+
+/* -------------------- Initialize everything -------------------- */
+function updateHUD(){ // also update hearts and best
+  HUD.heartsEl.innerHTML = '❤️'.repeat(lives) || '💀';
+  HUD.scoreEl.textContent = score;
+  HUD.bestEl.textContent = bestScore;
+  HUD.levelEl.textContent = level;
+}
+updateHUD();
+
+// preload assets (safe)
+preloadAssets().then(()=>{ 
+  // show instructions first
+  showInstructions();
+  // update best from storage
+  bestScore = parseInt(localStorage.getItem('si_best')) || 0;
+  updateHUD();
+}).catch(()=>{ 
+  // still allow play but with placeholders
+  assetsReady = true;
+  startBtn.disabled = false;
+  showInstructions();
+});
+
+/* Ensure best score saved on unload */
+window.addEventListener('beforeunload', ()=>{ localStorage.setItem('si_best', bestScore); });
+
+</script>
+
+</body>
+</html>
